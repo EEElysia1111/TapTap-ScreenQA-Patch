@@ -1,29 +1,50 @@
 --- a/app/src/main/java/com/kieronquinn/app/taptap/components/columbus/actions/custom/LaunchAppAction.kt
 +++ b/app/src/main/java/com/kieronquinn/app/taptap/components/columbus/actions/custom/LaunchAppAction.kt
-@@ -1,6 +1,7 @@
+@@ -1,6 +1,13 @@
  package com.kieronquinn.app.taptap.components.columbus.actions.custom
  
++import android.app.BroadcastOptions
  import android.content.Context
 +import android.content.Intent
++import android.content.pm.PackageManager
++import android.os.Build
++import android.os.Handler
++import android.os.Looper
++import android.widget.Toast
  import androidx.lifecycle.Lifecycle
  import androidx.lifecycle.lifecycleScope
  import com.google.android.columbus.feedback.FeedbackEffect
-@@ -41,7 +42,6 @@
+@@ -41,7 +48,7 @@
      }
  
      override fun isAvailable(): Boolean {
 -        if(isOpen.value) return false
++        if (isOpen.value && appPackageName != "com.dsh.screenqa") return false
          if(!context.isAppLaunchable(appPackageName)) return false
          return super.isAvailable()
      }
-@@ -50,6 +50,12 @@
+@@ -50,6 +57,26 @@
          detectionProperties: GestureSensor.DetectionProperties,
          isTripleTap: Boolean
      ) {
 +        if (appPackageName == "com.dsh.screenqa") {
-+            context.sendBroadcast(
-+                Intent("com.dsh.screenqa.CAPTURE").setPackage(appPackageName)
-+            )
++            val permission = "com.dsh.screenqa.permission.CAPTURE"
++            if (context.checkSelfPermission(permission) != PackageManager.PERMISSION_GRANTED ||
++                context.packageManager.checkSignatures(context.packageName, appPackageName) != PackageManager.SIGNATURE_MATCH) {
++                Handler(Looper.getMainLooper()).post {
++                    Toast.makeText(context, "请使用同签名的新版 ScreenQA 和 TapTap，或使用 ScreenQA 快捷开关",
++                        Toast.LENGTH_LONG).show()
++                }
++                return
++            }
++            val trigger = Intent("com.dsh.screenqa.CAPTURE").setPackage(appPackageName)
++                .setClassName(appPackageName, "com.dsh.screenqa.CaptureReceiver")
++            if (Build.VERSION.SDK_INT >= 34) {
++                val options = BroadcastOptions.makeBasic().setShareIdentityEnabled(true)
++                context.sendBroadcast(trigger, null, options.toBundle())
++            } else {
++                context.sendBroadcast(trigger)
++            }
 +            return
 +        }
          if(showOverlayNotificationIfNeeded()) return

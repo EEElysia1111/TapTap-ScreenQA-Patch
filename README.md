@@ -4,6 +4,8 @@
 
 > 本项目与 TapTap 作者、DeepSeek 均无隶属关系。仅用于个人学习和辅助复习。
 
+> 这套修订尚未发布。新版 TapTap 必须声明 `com.dsh.screenqa.permission.CAPTURE`，并和新版 ScreenQA 使用同一可信签名。历史 v1.0.0 安装包缺少该声明。已有安装不兼容时请保留原安装和数据，使用 ScreenQA 磁贴或设置页的识别按钮。
+
 ## 预构建 APK
 
 Release v1.0.0 提供：
@@ -16,7 +18,7 @@ Release v1.0.0 提供：
 APK SHA-256：`44cd1f57d4af381d431b5c61d5684d011eaf11bb223924b617b37c045476f8a3`  
 签名证书：`CN=TapTap ScreenQA Patch, O=EEElysia1111, C=CN`
 
-安装前必须卸载官方 TapTap；本修改版与官方版签名不同，不能覆盖安装。
+不同签名不能覆盖安装。测试时建议使用独立设备，勿为试用补丁而清除已有应用数据。
 
 ## 为什么需要补丁
 
@@ -32,53 +34,40 @@ APK SHA-256：`44cd1f57d4af381d431b5c61d5684d011eaf11bb223924b617b37c045476f8a3`
 | 文件 | 修改 |
 | --- | --- |
 | `patches/0001-foreground-service-type.patch` | `CONNECTED_DEVICE` → `SPECIAL_USE` |
-| `patches/0002-launch-app-broadcast.patch` | 去掉 `isOpen` 限制；对 `com.dsh.screenqa` 发 `com.dsh.screenqa.CAPTURE` 广播，不启动 Activity |
+| `patches/0002-launch-app-broadcast.patch` | 仅为 ScreenQA 开放重复触发。校验权限和同签名后定向发给接收器，Android 14 及以上共享身份 |
 | `patches/0003-default-screenqa-action.patch` | 默认双击动作设为 `LAUNCH_APP` + `com.dsh.screenqa` |
+| `patches/0004-capture-permission.patch` | 在 Manifest 声明配套的签名级权限 |
 
 没有修改手势识别、传感器、模型或其他动作。
 
 ## 构建
 
-环境：JDK 21、Android SDK 35、Gradle 8.9（上游自带 Wrapper）。
+使用 JDK 21、Android SDK 35、Gradle 8.9 和 Bash，在原始 TapTap 1.6.2 源码旁运行。优先使用 Git，备用路径需要支持 dry-run 的 GNU patch。脚本会先整组检查，再按各 Kotlin 和 Manifest 文件的换行格式应用。
 
-```bash
+~~~bash
 git clone --depth 1 --branch 1.6.2 https://github.com/KieronQuinn/TapTap.git
-cd TapTap
+cd TapTap-ScreenQA-Patch
+TAPTAP_SOURCE=../TapTap python -m unittest discover -s tests -v
+bash scripts/apply.sh ../TapTap
+bash scripts/build.sh ../TapTap
+~~~
 
-# 方式一：Git
-git apply ../TapTap-ScreenQA-Patch/patches/*.patch
-
-# 方式二：patch
-for p in ../TapTap-ScreenQA-Patch/patches/*.patch; do
-  patch -p1 < "$p"
-done
-
-./gradlew :app:assembleRelease
-```
-
-产物：`app/build/outputs/apk/release/app-release-unsigned.apk`
-
-用你自己的 keystore 签名：
-
-```bash
-apksigner sign --ks your.keystore --out TapTap-patched.apk app-release-unsigned.apk
-```
-
-也可以直接用 `scripts/apply.sh` 和 `scripts/build.sh`。
+测试只在临时目录复制四个相关文件，检查 LF、CRLF、重复应用和冲突保护。源码包若已应用历史补丁，请勿直接叠加当前补丁。构建后在 TapTap 目录下生成 app/build/outputs/apk/release/app-release-unsigned.apk，分发前需与新版 ScreenQA 使用同一可信证书签名，并核实源码对应关系。不要提交私钥。
 
 ## 安装
 
-1. **先卸载官方 TapTap**（包名相同、签名不同，不能覆盖安装）。
-2. 安装按本补丁构建的 APK。
+1. 核对现有安装和签名，保留已有配置。签名不兼容时请改用独立测试设备。
+2. 在独立测试设备先安装新版 ScreenQA，再安装同签名的配套 TapTap。
 3. 打开 TapTap，授予无障碍、悬浮窗、电池无限制。
 4. 设置 → 双击动作 → 启动应用 → **ScreenQA**。
-5. 确认 TapTap 常驻通知存在。
+5. Android 11–13 需要在 ScreenQA 手动勾选同签名兼容并保存。Android 14 及以上默认共享发送方身份。
+6. 确认 TapTap 常驻通知存在，用磁贴对照验证。系统未提供身份时，兼容开关只放行已持有签名级权限的应用。
 
 ## 更新与签名
 
-- 修改版签名由构建者自己决定；不同签名的版本不能互相覆盖。
+- 不同签名的版本不能互相覆盖。同一构建者需为两个应用使用同一可信签名。
 - 不要从应用商店更新 TapTap，会因签名冲突失败或覆盖修改。
-- 升级补丁版必须使用同一个 keystore，否则要先卸载（会清数据）。
+- 签名不一致时请先保留现有应用和数据。不要为了试用而卸载已有版本。
 
 ## GPL 合规
 

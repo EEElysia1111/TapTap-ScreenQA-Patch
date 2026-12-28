@@ -1,0 +1,3 @@
+# The historical patches contain CRLF context. The script adapts each to the target.
+patches/*.patch -text whitespace=cr-at-eol
+scripts/*.sh text eol=lf
